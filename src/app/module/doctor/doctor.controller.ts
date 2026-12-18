@@ -1,0 +1,83 @@
+import type { Request, Response } from "express";
+import httpStatus from "http-status";
+import { AppError } from "../../utils/AppError";
+import { catchAsync } from "../../utils/catchAsync";
+import { sendResponse } from "../../utils/sendResponse";
+import { doctorServices } from "./doctor.service";
+import { ApplyAsDoctorValidationZodSchema } from "./doctor.validation";
+
+const applyAsDoctor = catchAsync(async (req: Request, res: Response) => {
+	const files = req.files as { [fieldname: string]: Express.Multer.File[] };
+	console.log({ files });
+	const resume = files?.["resume"] ? files["resume"][0] : null;
+	const additionalFiles = files?.["additionalFiles"] || [];
+
+	const zodValidationResult = ApplyAsDoctorValidationZodSchema.safeParse(
+		JSON.parse(req.body.data),
+	);
+
+	if (!zodValidationResult.success) {
+		throw new AppError(httpStatus.BAD_REQUEST, zodValidationResult.error.issues[0].message);
+	}
+
+	const payload = zodValidationResult.data;
+
+	const result = await doctorServices.applyAsDoctor(
+		payload,
+		resume,
+		additionalFiles,
+	);
+	sendResponse(res, {
+		statusCode: httpStatus.OK,
+		success: true,
+		message: "Applied As Doctor Successfuly",
+		data: result,
+	});
+});
+const verifyDoctorEmail = catchAsync(async (req: Request, res: Response) => {
+	
+	const payload = req.body;
+
+	const result = await doctorServices.verifyDoctorEmail(payload)
+	sendResponse(res, {
+		statusCode: httpStatus.OK,
+		success: true,
+		message: "Doctor Email Verified Successfully",
+		data: result,
+	});
+});
+const approveDoctor = catchAsync(async (req: Request, res: Response) => {
+	
+	const payload = req.body;
+	const user = req.user!
+
+	const result = await doctorServices.approveDoctor(payload, user)
+	sendResponse(res, {
+		statusCode: httpStatus.OK,
+		success: true,
+		message: "Doctor Email Verified Successfully",
+		data: result,
+	});
+});
+const getAllDoctors = catchAsync(async (req: Request, res: Response) => {
+	
+
+	const {data, meta} = await doctorServices.getAllDoctors(req.query)
+	sendResponse(res, {
+		statusCode: httpStatus.OK,
+		success: true,
+		message: "Doctors Retrieved Successfully",
+		data: data,
+		meta : meta,
+	});
+
+});
+
+
+
+export const doctorController = {
+	applyAsDoctor,
+	verifyDoctorEmail,
+	approveDoctor,
+	getAllDoctors
+};
